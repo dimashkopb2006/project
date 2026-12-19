@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f3f7ff">
+    <title>Модерация — FreelanceKZ</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<header class="site-header">
+    <div class="site-nav">
+        <a href="/admin" class="brand">Freelance<span>KZ</span></a>
+        <nav aria-label="Модерация">
+            <a href="/admin?tab=orders" th:classappend="${tab == 'orders' ? 'current' : ''}">Заказы</a>
+            <a href="/admin?tab=complaints" th:classappend="${tab == 'complaints' ? 'current' : ''}">Жалобы</a>
+            <a href="/admin?tab=users" th:classappend="${tab == 'users' ? 'current' : ''}">Пользователи</a>
+            <a href="/admin?tab=accounts" th:classappend="${tab == 'accounts' ? 'current' : ''}">Блокировки</a>
+        </nav>
+        <form th:action="@{/logout}" method="post"><button class="button-small button-outline" type="submit">Выйти</button></form>
+    </div>
+</header>
+<main>
+    <div class="admin-intro admin-heading">
+        <div><p class="eyebrow">Кабинет администратора</p><h1>Модерация</h1><p>Проверяй заказы и жалобы, управляй доступом участников.</p></div>
+        <a class="button" href="/market">Открыть общую биржу ↗</a>
+    </div>
+    <p th:if="${error}" class="error" role="alert" th:text="${error}"></p>
+    <p th:if="${success}" class="success" role="status" th:text="${success}"></p>
+    <div class="moderation-summary">
+        <a class="panel" href="/admin?tab=orders" th:classappend="${tab == 'orders' ? 'selected' : ''}"><strong th:text="${pendingOrders}">0</strong><span>Заказы на проверке</span></a>
+        <a class="panel" href="/admin?tab=complaints" th:classappend="${tab == 'complaints' ? 'selected' : ''}"><strong th:text="${openComplaints}">0</strong><span>Открытые жалобы</span></a>
+        <a class="panel" href="/admin?tab=accounts" th:classappend="${tab == 'accounts' ? 'selected' : ''}"><strong th:text="${#lists.size(suspensions)}">0</strong><span>Активные блокировки</span></a>
+        <a class="panel" href="/admin?tab=users" th:classappend="${tab == 'users' ? 'selected' : ''}"><strong th:text="${accountCount}">0</strong><span>Зарегистрированные аккаунты</span></a>
+    </div>
+    <section id="orders" class="moderation-section" th:if="${tab == 'orders'}">
+        <div class="market-heading"><h2>Все заказы</h2></div>
+        <p class="empty" th:if="${#lists.isEmpty(orders)}">Заказов пока нет.</p>
+        <article class="panel moderation-card" th:each="job : ${orders}" th:id="|order-${job.id}|">
+            <div class="item-actions"><h3><a th:href="@{/orders/{id}(id=${job.id})}" th:text="${job.title}">Заказ</a></h3><span th:replace="~{market-parts :: moderationStatus(${job.moderationStatus})}"></span></div>
+            <p th:text="|${job.customer.fullName} · ${job.customer.city} · ${job.budget.stripTrailingZeros().toPlainString()} ₸ · до ${#temporals.format(job.deadline, 'dd.MM.yyyy')}|"></p>
+            <p class="project-description" th:text="${job.description}"></p>
+            <p th:if="${job.moderationNote != null}" th:text="|Причина отклонения: ${job.moderationNote}|"></p>
+            <div class="moderation-actions">
+                <form th:if="${job.moderationStatus != 'APPROVED' and job.status != 'CANCELLED'}" th:action="@{/admin/orders/{id}(id=${job.id})}" method="post">
+                    <input type="hidden" name="decision" value="APPROVE"><button type="submit">Одобрить</button>
+                </form>
+                <details th:if="${job.moderationStatus != 'REJECTED'}">
+                    <summary th:text="${job.moderationStatus == 'APPROVED' ? 'Скрыть с биржи' : 'Отклонить'}"></summary>
+                    <form th:action="@{/admin/orders/{id}(id=${job.id})}" method="post">
+                        <input type="hidden" name="decision" value="REJECT">
+                        <label>Причина для заказчика <textarea name="note" maxlength="1000" required></textarea></label>
+                        <button type="submit" class="button-outline">Подтвердить</button>
+                    </form>
+                </details>
+            </div>
+        </article>
+    </section>
+    <section id="complaints" class="moderation-section" th:if="${tab == 'complaints'}">
+        <div class="market-heading"><h2>Жалобы</h2></div>
+        <p class="empty" th:if="${#lists.isEmpty(complaints)}">Жалоб пока нет.</p>
+        <article class="panel moderation-card" th:each="complaint : ${complaints}" th:id="|complaint-${complaint.id}|">
+            <div class="item-actions"><h3 th:text="${complaint.reason.label}"></h3><span class="status" th:text="${complaint.closed ? 'Рассмотрена' : 'Новая'}"></span></div>
+            <p>Заказ: <a th:href="@{/orders/{id}(id=${complaint.project.id})}" th:text="${complaint.project.title}"></a></p>
+            <p th:text="|Отправитель: ${complaint.reporter.fullName} · ${complaint.reporter.email}|"></p>
+            <p th:if="${complaint.reportedFreelancer != null}" th:text="|Жалоба на исполнителя: ${complaint.reportedFreelancer.fullName}|"></p>
+            <p th:if="${complaint.reportedFreelancer == null}" th:text="|Жалоба на заказчика: ${complaint.project.customer.fullName}|"></p>
+            <p class="project-description" th:text="${complaint.details}"></p>
+            <p th:if="${complaint.closed}" th:text="|Решение: ${complaint.resolution}|"></p>
+            <form class="complaint-form" th:unless="${complaint.closed}" th:action="@{/admin/complaints/{id}(id=${complaint.id})}" method="post">
+                <div class="field-row">
+                    <label>Действие <select name="action" required>
+                        <option value="CLOSE">Закрыть с ответом</option>
+                        <option value="SUSPEND" th:if="${complaint.reportedFreelancer != null}">Временно заблокировать исполнителя</option>
+                        <option value="HIDE_ORDER" th:if="${complaint.reportedFreelancer == null}">Снять заказ с биржи</option>
+                    </select></label>
+                    <label th:if="${complaint.reportedFreelancer != null}">Срок, если выбрана блокировка <select name="days">
+                        <option value="1">1 день</option><option value="3">3 дня</option><option value="7">7 дней</option><option value="30">30 дней</option>
+                    </select></label>
+                </div>
+                <label>Причина и решение <textarea name="resolution" maxlength="850" placeholder="Этот текст увидят участники, которых касается решение." required></textarea></label>
+                <button type="submit">Применить решение</button>
+            </form>
+        </article>
+    </section>
+    <section class="moderation-section" th:if="${tab == 'accounts'}">
+        <div class="market-heading"><h2>Активные блокировки</h2></div>
+        <p class="empty" th:if="${#lists.isEmpty(suspensions)}">Заблокированных аккаунтов сейчас нет.</p>
+        <article class="panel moderation-card" th:each="entry : ${suspensions}">
+            <div class="item-actions"><h3 th:text="${entry.account.fullName}"></h3><span class="status" th:text="|До ${entry.until}|"></span></div>
+            <p th:text="${entry.account.email}"></p>
+            <p class="project-description" th:text="${entry.account.suspensionReason}"></p>
+            <form th:action="@{/admin/users/{id}/reinstate(id=${entry.account.id})}" method="post">
+                <input type="hidden" name="from" value="accounts">
+                <button class="button-outline" type="submit">Снять блокировку</button>
+            </form>
+        </article>
+    </section>
+    <section class="moderation-section" th:if="${tab == 'users'}">
+        <div class="market-heading"><h2>Пользователи</h2><span class="results-count" th:text="|Найдено: ${#lists.size(users)}|"></span></div>
+        <form class="filters admin-user-filters" action="/admin" method="get" role="search">
+            <input type="hidden" name="tab" value="users">
+            <label>Имя, почта или город <input type="search" name="q" th:value="${query}" maxlength="150" placeholder="Начни вводить…"></label>
+            <label>Роль <select name="role">
+                <option value="">Все роли</option>
+                <option value="CUSTOMER" th:selected="${selectedRole == 'CUSTOMER'}">Заказчик</option>
+                <option value="FREELANCER" th:selected="${selectedRole == 'FREELANCER'}">Исполнитель</option>
+                <option value="ADMIN" th:selected="${selectedRole == 'ADMIN'}">Администратор</option>
+            </select></label>
+            <button type="submit">Найти</button><a href="/admin?tab=users">Сбросить</a>
+        </form>
+        <p class="empty" th:if="${#lists.isEmpty(users)}">Подходящие аккаунты не найдены.</p>
+        <div class="listing-list user-directory" th:unless="${#lists.isEmpty(users)}">
+            <article class="listing account-row" th:each="account : ${users}" th:id="|user-${account.id}|">
+                <div class="account-identity"><h3 th:text="${account.name}"></h3><p th:text="${account.email}"></p></div>
+                <div><span class="tag" th:text="${account.role == 'ADMIN' ? 'Администратор' : (account.role == 'CUSTOMER' ? 'Заказчик' : 'Исполнитель')}"></span><p th:text="${account.city}"></p></div>
+                <div class="account-status">
+                    <span class="status" th:if="${account.blockedUntil == null}">Активен</span>
+                    <span class="status" th:if="${account.blockedUntil != null}" th:text="|Блокировка до ${account.blockedUntil}|"></span>
+                    <a class="back-link" th:if="${account.role == 'FREELANCER' and account.blockedUntil == null}" th:href="@{/talent/{id}(id=${account.id})}">Профиль ↗</a>
+                </div>
+                <div class="account-moderation" th:if="${account.role != 'ADMIN'}">
+                    <details class="account-block-control" th:if="${account.blockedUntil == null}" th:open="${openAccount == account.id}">
+                        <summary>Временно заблокировать</summary>
+                        <form class="field-stack" th:action="@{/admin/users/{id}/suspend(id=${account.id})}" method="post">
+                            <label>Срок <select name="days" required>
+                                <option value="1">1 день</option><option value="3">3 дня</option>
+                                <option value="7">7 дней</option><option value="30">30 дней</option>
+                            </select></label>
+                            <label>Причина <textarea name="reason" maxlength="1000" placeholder="Пользователь увидит эту причину." required></textarea></label>
+                            <button type="submit">Заблокировать</button>
+                        </form>
+                    </details>
+                    <div class="account-reinstate" th:if="${account.blockedUntil != null}">
+                        <p class="project-description" th:text="|Причина: ${account.reason}|"></p>
+                        <form th:action="@{/admin/users/{id}/reinstate(id=${account.id})}" method="post">
+                            <button class="button-outline button-small" type="submit">Снять блокировку</button>
+                        </form>
+                    </div>
+                </div>
+            </article>
+        </div>
+    </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<body>
+<a th:fragment="job(job)" th:href="@{/orders/{id}(id=${job.id})}" class="listing">
+    <div class="listing-copy">
+        <span class="tag" th:text="${job.category.name}"></span>
+        <h3 th:text="${job.title}"></h3>
+        <p th:text="${job.description}"></p>
+    </div>
+    <div class="listing-budget">
+        <strong th:text="|${job.budget.stripTrailingZeros().toPlainString()} ₸|"></strong>
+        <span th:text="|До ${#temporals.format(job.deadline, 'dd.MM.yyyy')}|"></span>
+    </div>
+    <span class="listing-arrow" aria-hidden="true">↗</span>
+</a>
+<span th:fragment="status(value)" class="status" th:attr="data-state=${value}" th:switch="${value}">
+    <span th:case="'OPEN'">Открыт</span>
+    <span th:case="'IN_PROGRESS'">В работе</span>
+    <span th:case="'COMPLETED'">Завершён</span>
+    <span th:case="'CANCELLED'">Отменён</span>
+    <span th:case="'PENDING'">На рассмотрении</span>
+    <span th:case="'ACCEPTED'">Принят</span>
+    <span th:case="'REJECTED'">Отклонён</span>
+    <span th:case="*" th:text="${value}"></span>
+</span>
+<span th:fragment="moderationStatus(value)" class="status" th:attr="data-state=${value}" th:switch="${value}">
+    <span th:case="'APPROVED'">Одобрен</span>
+    <span th:case="'REJECTED'">Отклонён</span>
+    <span th:case="*">На проверке</span>
+</span>
+<details th:fragment="report(action, reasons)" id="report" class="panel report-panel" th:open="${error != null}">
+    <summary>Пожаловаться</summary>
+    <form th:action="${action}" method="post" class="field-stack">
+        <label>Причина <select name="reason" required>
+            <option value="">Выбери причину</option>
+            <option th:each="reason : ${reasons}" th:value="${reason.name()}" th:text="${reason.label}"></option>
+        </select></label>
+        <label>Что произошло? <textarea name="details" maxlength="2000" required></textarea></label>
+        <button type="submit" class="button-outline">Отправить администратору</button>
+    </form>
+</details>
+</body>
+</html>

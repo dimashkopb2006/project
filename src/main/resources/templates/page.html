@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f3f7ff">
+    <title>FreelanceKZ — фриланс в Казахстане</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<a class="skip" href="#content">К содержимому</a>
+<header class="site-header">
+    <div class="site-nav">
+        <a class="brand" href="/">Freelance<span>KZ</span></a>
+        <nav th:if="${me != null}" aria-label="Маркетплейс">
+            <a th:href="${me.role == 'ADMIN' ? '/market' : '/'}" th:classappend="${page == 'home' ? 'current' : ''}">Главная</a>
+            <a href="/orders" th:classappend="${page == 'orders' or page == 'order' ? 'current' : ''}">Заказы</a>
+            <a href="/talent" th:classappend="${page == 'talent' or page == 'profile' ? 'current' : ''}">Исполнители</a>
+            <a th:if="${me.role != 'ADMIN'}" href="/messages" th:classappend="${page == 'inbox' ? 'current' : ''}">Сообщения</a>
+            <a th:if="${me.role != 'ADMIN'}" href="/dashboard" th:classappend="${page == 'dashboard' ? 'current' : ''}">Кабинет</a>
+            <a th:if="${me.role == 'ADMIN'}" href="/admin">Модерация</a>
+        </nav>
+        <div class="nav-actions">
+            <a th:if="${me == null}" href="/login">Войти</a>
+            <a th:if="${me != null and me.role == 'CUSTOMER'}" class="button button-small" href="/dashboard#new-order">＋ Разместить заказ</a>
+            <form th:if="${me != null}" th:action="@{/logout}" method="post"><button class="button button-small button-outline" type="submit">Выйти</button></form>
+        </div>
+    </div>
+</header>
+<main id="content">
+    <p class="demo-note" th:if="${demo}">Демо-режим · учебные заказы и аккаунты. Изменения исчезнут после остановки.</p>
+    <p class="error" role="alert" th:if="${error}" th:text="${error}"></p>
+    <p class="success" role="status" th:if="${success}" th:text="${success}"></p>
+
+    <section th:if="${page == 'welcome'}" class="welcome">
+        <div class="hero welcome-intro">
+            <p class="eyebrow">FreelanceKZ</p>
+            <h1>Вход на биржу фриланса</h1>
+            <p class="hero-subtitle">Выбери свою роль, чтобы войти или создать аккаунт.</p>
+        </div>
+        <div class="welcome-roles">
+            <article class="panel welcome-card">
+                <span class="role-icon" aria-hidden="true">＋</span>
+                <h2>Заказчик</h2><p>Публикую задачи, выбираю исполнителя и обсуждаю работу в чате.</p>
+                <div class="order-actions"><a class="button" href="/register?role=CUSTOMER">Регистрация заказчика</a><a class="button button-outline" href="/login?role=CUSTOMER">Войти</a></div>
+            </article>
+            <article class="panel welcome-card">
+                <span class="role-icon" aria-hidden="true">↗</span>
+                <h2>Исполнитель</h2><p>Ищу проекты, отправляю отклики и общаюсь с заказчиками.</p>
+                <div class="order-actions"><a class="button" href="/register?role=FREELANCER">Регистрация исполнителя</a><a class="button button-outline" href="/login?role=FREELANCER">Войти</a></div>
+            </article>
+        </div>
+    </section>
+
+    <section th:if="${page == 'home'}">
+        <div class="hero-wrap">
+            <div class="hero">
+                <p class="eyebrow">Маркетплейс Казахстана</p>
+                <h1>Биржа фриланса<br>Казахстана.</h1>
+                <p class="hero-subtitle">Размести заказ с бюджетом в тенге или найди проект по своим навыкам. Детали можно обсудить в личном чате после отклика.</p>
+                <form class="hero-search" action="/orders" method="get" role="search">
+                    <label class="sr-only" for="home-query">Поиск заказов</label>
+                    <input id="home-query" name="q" type="search" placeholder="Например, сайт на Spring или логотип" maxlength="120">
+                    <button type="submit">Найти заказы <span aria-hidden="true">↗</span></button>
+                </form>
+                <div class="hero-links">
+                    <a href="/talent">Смотреть исполнителей ↗</a>
+                    <a th:if="${me == null}" href="/register?role=FREELANCER">Стать исполнителем ↗</a>
+                    <a th:if="${me == null or me.role == 'CUSTOMER'}" th:href="${me == null ? '/register?role=CUSTOMER' : '/dashboard#new-order'}">Разместить заказ ↗</a>
+                </div>
+            </div>
+            <aside class="category-board" aria-label="Категории заказов">
+                <h2>Категории заказов</h2>
+                <a th:each="category : ${categories}" th:href="@{/orders(category=${category.id})}">
+                    <span th:text="${category.name}"></span><span aria-hidden="true">↗</span>
+                </a>
+            </aside>
+        </div>
+        <div class="market-heading"><h2>Свежие заказы</h2><a href="/orders">Все заказы ↗</a></div>
+        <div class="listing-list" th:unless="${#lists.isEmpty(orders)}">
+            <article th:each="job : ${orders}">
+                <a th:replace="~{market-parts :: job(${job})}"></a>
+            </article>
+        </div>
+        <div class="empty" th:if="${#lists.isEmpty(orders)}">
+            <h3>Здесь будут открытые заказы</h3><p>Как только заказчик опубликует задачу, она появится в каталоге.</p>
+        </div>
+    </section>
+
+    <section th:if="${page == 'orders'}" class="inner-page">
+        <div class="page-heading"><p class="eyebrow">Казахстан · Бюджеты в ₸</p><h1>Найти заказы</h1><p>Ищите по навыку, задаче или направлению.</p></div>
+        <div class="catalog-layout">
+            <form action="/orders" method="get" class="filters" role="search">
+                <h2>Фильтры</h2>
+                <label>Ключевое слово<input name="q" type="search" th:value="${query}" placeholder="Например, дизайн" maxlength="120"></label>
+                <label>Направление<select name="category">
+                    <option value="">Все направления</option>
+                    <option th:each="category : ${categories}" th:value="${category.id}" th:text="${category.name}" th:selected="${category.id == selectedCategory}"></option>
+                </select></label>
+                <label>Бюджет до, ₸<input name="maxBudget" type="number" min="1" step="0.01" th:value="${maxBudget}" placeholder="Любой"></label>
+                <button type="submit">Применить</button><a href="/orders">Сбросить</a>
+            </form>
+            <div class="catalog-results">
+                <p class="results-count" th:text="|Найдено: ${#lists.size(orders)}|"></p>
+                <div class="listing-list" th:unless="${#lists.isEmpty(orders)}">
+                    <article th:each="job : ${orders}">
+                        <a th:replace="~{market-parts :: job(${job})}"></a>
+                    </article>
+                </div>
+                <div class="empty" th:if="${#lists.isEmpty(orders)}"><h3>Заказы не найдены</h3><p>Попробуйте изменить запрос, направление или бюджет.</p></div>
+            </div>
+        </div>
+    </section>
+
+    <section th:if="${page == 'talent'}" class="inner-page">
+        <div class="page-heading"><p class="eyebrow">Казахстан</p><h1>Найти исполнителя</h1><p>Поищите специалиста по навыку, имени или городу.</p></div>
+        <div class="catalog-layout">
+            <form action="/talent" method="get" class="filters" role="search">
+                <h2>Фильтры</h2>
+                <label>Имя или навыки<input type="search" name="q" th:value="${query}" placeholder="Например, Spring Boot" maxlength="120"></label>
+                <label>Город<select name="city">
+                    <option value="">Весь Казахстан</option>
+                    <option th:each="city : ${cityOptions}" th:value="${city}" th:text="${city}" th:selected="${city == selectedCity}"></option>
+                </select></label>
+                <button type="submit">Найти</button><a href="/talent">Сбросить</a>
+            </form>
+            <div class="catalog-results">
+                <p class="results-count" th:text="|Найдено: ${#lists.size(profiles)}|"></p>
+                <div class="listing-list" th:unless="${#lists.isEmpty(profiles)}">
+                    <a class="listing talent-row" th:each="person : ${profiles}" th:href="@{/talent/{id}(id=${person.id})}">
+                        <span class="initial" aria-hidden="true" th:text="${#strings.substring(person.fullName,0,1)}"></span>
+                        <div><h3 th:text="${person.fullName}"></h3><p th:text="${person.city}"></p><p th:if="${!#strings.isEmpty(person.skills)}" th:text="${person.skills}"></p></div>
+                        <span class="listing-arrow" aria-hidden="true">↗</span>
+                    </a>
+                </div>
+                <div class="empty" th:if="${#lists.isEmpty(profiles)}"><h3>Исполнители не найдены</h3><p>Попробуйте другой навык или выберите весь Казахстан.</p></div>
+            </div>
+        </div>
+    </section>
+
+    <section th:if="${page == 'inbox'}" class="inner-page">
+        <div class="page-heading"><h1>Сообщения</h1><p>Переписка по твоим откликам и заказам.</p></div>
+        <div class="empty inbox-empty" th:if="${#lists.isEmpty(threads)}">
+            <h3>Диалогов пока нет</h3>
+            <p th:text="${me.role == 'CUSTOMER' ? 'Диалог появится, когда на твой заказ придёт отклик.' : 'Отправь отклик на заказ, чтобы начать диалог с заказчиком.'}"></p>
+            <a class="button button-small" th:href="${me.role == 'CUSTOMER' ? '/dashboard#new-order' : '/orders'}" th:text="${me.role == 'CUSTOMER' ? 'Разместить заказ' : 'Найти заказ'}"></a>
+        </div>
+        <div class="listing-list" th:unless="${#lists.isEmpty(threads)}">
+            <a class="listing talent-row thread-row" th:each="thread : ${threads}" th:href="@{/orders/{id}/bids/{bidId}/chat(id=${thread.orderId},bidId=${thread.bidId})}">
+                <span class="initial" aria-hidden="true" th:text="${#strings.substring(thread.contact,0,1)}"></span>
+                <div><h3 th:text="${thread.contact}"></h3><p th:text="${thread.title}"></p><span th:replace="~{market-parts :: status(${thread.state})}"></span></div>
+                <span class="listing-arrow" aria-hidden="true">↗</span>
+            </a>
+        </div>
+    </section>
+
+    <section th:if="${page == 'profile'}" class="inner-page">
+        <a href="/talent" class="back-link">← Исполнители</a>
+        <div class="panel profile-summary">
+            <span class="initial" aria-hidden="true" th:text="${#strings.substring(profile.fullName,0,1)}"></span>
+            <div><h1 th:text="${profile.fullName}"></h1><p th:text="${profile.city}"></p></div>
+        </div>
+        <div class="columns">
+            <div class="panel"><h2>Навыки</h2><p class="profile-skills" th:text="${#strings.isEmpty(profile.skills) ? 'Исполнитель пока не указал навыки.' : profile.skills}"></p></div>
+            <div class="panel"><h2>Отзывы</h2>
+                <p th:if="${#lists.isEmpty(profileReviews)}">Отзывов пока нет.</p>
+                <article class="item" th:each="review : ${profileReviews}">
+                    <strong th:text="${review.reviewer.fullName}"></strong>
+                    <span class="tag" th:text="|★ ${review.rating} / 5|"></span>
+                    <p th:text="${review.comment}"></p>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <section th:if="${page == 'login'}" class="narrow panel auth-panel">
+        <h1 th:text="${param.role == null ? 'Вход' : (param.role[0] == 'CUSTOMER' ? 'Вход заказчика' : 'Вход исполнителя')}">Вход</h1>
+        <p class="success" th:if="${param.registered}">Аккаунт создан. Теперь войди.</p>
+        <p class="error" role="alert" th:if="${param.error}">Неверная почта или пароль.</p>
+        <form th:action="@{/login}" method="post">
+            <label>Электронная почта <input type="email" name="username" autocomplete="username" required></label>
+            <label>Пароль <input type="password" name="password" autocomplete="current-password" required></label>
+            <button type="submit">Войти</button>
+        </form>
+        <p class="auth-links">Впервые здесь? <a href="/register">Создать аккаунт</a></p>
+        <div class="demo-note" th:if="${demo}">
+            <p><strong>Заказчик:</strong> client@example.test</p>
+            <p><strong>Исполнитель:</strong> freelancer@example.test</p>
+            <p><strong>Пароль:</strong> DemoKZ25!</p>
+        </div>
+    </section>
+
+    <section th:if="${page == 'register'}" class="narrow panel auth-panel">
+        <h1>Регистрация</h1>
+        <form th:action="@{/register}" method="post">
+            <label>Роль <select name="role">
+                <option value="CUSTOMER" th:selected="${param.role != null and param.role[0] == 'CUSTOMER'}">Заказчик — публикую заказы</option>
+                <option value="FREELANCER" th:selected="${param.role == null or param.role[0] != 'CUSTOMER'}">Исполнитель — откликаюсь на заказы</option>
+            </select></label>
+            <label>Имя <input name="fullName" autocomplete="name" maxlength="255" required></label>
+            <label>Электронная почта <input type="email" name="email" autocomplete="email" maxlength="255" required></label>
+            <label>Пароль <input type="password" name="password" minlength="8" autocomplete="new-password" required></label>
+            <label>Город в Казахстане <select name="city" required>
+                <option value="">Выберите город</option>
+                <option th:each="city : ${cityOptions}" th:value="${city}" th:text="${city}"></option>
+            </select></label>
+            <label>Навыки исполнителя <input name="skills" maxlength="255" placeholder="Например, Java, дизайн, переводы"></label>
+            <button type="submit">Зарегистрироваться</button>
+        </form>
+        <p class="auth-links">Уже есть аккаунт? <a href="/login">Войти</a></p>
+    </section>
+
+    <section th:if="${page == 'dashboard'}" class="inner-page">
+        <div class="page-heading dashboard-heading">
+            <div><p class="eyebrow" th:text="${me.role == 'CUSTOMER' ? 'Кабинет заказчика' : 'Кабинет исполнителя'}"></p><h1 th:text="${me.fullName}"></h1></div>
+            <a class="button" th:if="${me.role == 'CUSTOMER'}" href="#new-order">＋ Разместить заказ</a>
+            <a class="button" th:if="${me.role == 'FREELANCER'}" href="/orders">Найти заказы ↗</a>
+        </div>
+        <div class="columns dashboard-columns" th:classappend="${me.role == 'FREELANCER' ? 'one-column' : ''}">
+            <div class="panel" id="new-order" th:if="${me.role == 'CUSTOMER'}">
+                <h2>Новый заказ</h2>
+                <form th:action="@{/orders}" method="post" class="field-stack">
+                    <label>Название <input name="title" maxlength="255" placeholder="Например, дизайн лендинга" required></label>
+                    <label>Категория <select name="categoryId"><option th:each="category : ${categories}" th:value="${category.id}" th:text="${category.name}"></option></select></label>
+                    <label>Описание <textarea name="description" maxlength="5000" placeholder="Что нужно сделать?" required></textarea></label>
+                    <div class="field-row"><label>Бюджет, ₸ <input name="budget" type="number" min="1" step="0.01" required></label><label>Срок <input name="deadline" type="date" required></label></div>
+                    <button type="submit">Отправить на проверку</button>
+                </form>
+            </div>
+            <div class="panel" th:if="${me.role == 'CUSTOMER'}">
+                <h2>Мои заказы</h2>
+                <p th:if="${#lists.isEmpty(myOrders)}">Опубликованных заказов пока нет.</p>
+                <div class="item item-actions" th:each="job : ${myOrders}">
+                    <div><strong th:text="${job.title}"></strong><span th:replace="~{market-parts :: moderationStatus(${job.moderationStatus})}"></span><span th:if="${job.moderationStatus == 'APPROVED'}"><span th:replace="~{market-parts :: status(${job.status})}"></span></span></div>
+                    <a class="button button-small button-outline" th:href="@{/orders/{id}(id=${job.id})}">Заказ и отклики</a>
+                </div>
+            </div>
+            <div class="panel" th:if="${me.role == 'FREELANCER'}">
+                <h2>Мои отклики</h2>
+                <p th:if="${#lists.isEmpty(myBids)}">После отклика здесь появится чат с заказчиком.</p>
+                <div class="item item-actions" th:each="bid : ${myBids}">
+                    <div><a th:href="@{/orders/{id}(id=${bid.order.id})}" th:text="${bid.order.title}"></a><span th:replace="~{market-parts :: status(${bid.status})}"></span></div>
+                    <a class="button button-small button-outline" th:href="@{/orders/{id}/bids/{bidId}/chat(id=${bid.order.id},bidId=${bid.id})}">Чат с клиентом</a>
+                </div>
+            </div>
+        </div>
+        <div class="panel profile-settings" id="profile-settings">
+            <h2>Мой профиль</h2>
+            <form th:action="@{/dashboard/profile}" method="post">
+                <label>Город в Казахстане <select name="city" required>
+                    <option value="">Выберите город</option>
+                    <option th:each="city : ${cityOptions}" th:value="${city}" th:text="${city}" th:selected="${city == me.city}"></option>
+                </select></label>
+                <label th:if="${me.role == 'FREELANCER'}">Навыки <input name="skills" maxlength="255" th:value="${me.skills}"></label>
+                <button type="submit">Сохранить</button>
+                <a th:if="${me.role == 'FREELANCER'}" th:href="@{/talent/{id}(id=${me.id})}">Посмотреть профиль ↗</a>
+            </form>
+        </div>
+        <div class="panel" th:unless="${#lists.isEmpty(myComplaints)}">
+            <h2>Мои жалобы</h2>
+            <article class="item" th:each="complaint : ${myComplaints}">
+                <div class="item-actions"><strong th:text="${complaint.project.title}"></strong><span class="status" th:text="${complaint.closed ? 'Рассмотрена' : 'На рассмотрении'}"></span></div>
+                <p th:text="${complaint.reason.label}"></p>
+                <p th:if="${complaint.closed}" th:text="|Решение: ${complaint.resolution}|"></p>
+            </article>
+        </div>
+    </section>
+
+    <section th:if="${page == 'order'}" class="inner-page"
+             th:with="chosen=${viewerBid != null and order.acceptedBid != null and viewerBid.id == order.acceptedBid.id}, approved=${order.moderationStatus == 'APPROVED'}">
+        <a class="back-link" href="/orders">← К заказам</a>
+        <div class="page-heading order-heading">
+            <div class="order-meta"><span class="tag" th:text="${order.category.name}"></span><span th:if="${approved}"><span th:replace="~{market-parts :: status(${order.status})}"></span></span><span th:unless="${approved}"><span th:replace="~{market-parts :: moderationStatus(${order.moderationStatus})}"></span></span></div>
+            <h1 th:text="${order.title}"></h1>
+            <p th:text="|Заказчик: ${order.customer.fullName} · ${order.customer.city}|" ></p>
+        </div>
+        <p class="demo-note" th:if="${order.moderationStatus == 'PENDING'}">Заказ появится на бирже после одобрения администратором.</p>
+        <p class="error" th:if="${order.moderationStatus == 'REJECTED'}" th:text="|Заказ скрыт. Причина: ${order.moderationNote}|"></p>
+        <div class="columns">
+            <div>
+                <div class="panel"><h2>О задаче</h2><p class="project-description" th:text="${order.description}"></p></div>
+                <div class="panel" th:if="${owner}">
+                    <h2>Отклики исполнителей</h2>
+                    <p th:if="${#lists.isEmpty(bids)}">Откликов пока нет. Как только придёт предложение, здесь появится кнопка чата.</p>
+                    <div class="item" th:each="bid : ${bids}">
+                        <div class="item-actions"><a th:href="@{/talent/{id}(id=${bid.freelancer.id})}" th:text="${bid.freelancer.fullName}"></a><span th:replace="~{market-parts :: status(${bid.status})}"></span></div>
+                        <p th:text="${bid.message}"></p>
+                        <p th:text="|${bid.price} ₸ · до ${#temporals.format(bid.deadline, 'dd.MM.yyyy')}|"></p>
+                        <div class="order-actions">
+                            <a class="button button-small button-outline" th:href="@{/orders/{id}/bids/{bidId}/chat(id=${order.id},bidId=${bid.id})}">Написать исполнителю</a>
+                            <form th:if="${approved and order.status == 'OPEN'}" th:action="@{/orders/{id}/accept/{bidId}(id=${order.id},bidId=${bid.id})}" method="post">
+                                <button class="button-small" type="submit">Выбрать исполнителя</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                <div class="panel" th:unless="${#lists.isEmpty(reviews)}">
+                    <h2>Отзывы</h2>
+                    <div class="item" th:each="review : ${reviews}"><strong th:text="|${review.reviewer.fullName} · ${review.rating}/5|"></strong><p th:text="${review.comment}"></p></div>
+                </div>
+            </div>
+            <aside>
+                <div class="panel order-facts">
+                    <dl><div><dt>Бюджет</dt><dd th:text="|${order.budget.stripTrailingZeros().toPlainString()} ₸|"></dd></div><div><dt>Срок</dt><dd th:text="${#temporals.format(order.deadline, 'dd.MM.yyyy')}"></dd></div></dl>
+                    <a class="button" th:if="${me == null and order.status == 'OPEN'}" href="/login">Войти и откликнуться</a>
+                    <form th:if="${owner and order.status == 'OPEN'}" th:action="@{/orders/{id}/status(id=${order.id})}" method="post">
+                        <input type="hidden" name="status" value="CANCELLED"><button class="button-outline" type="submit">Отменить заказ</button>
+                    </form>
+                    <form th:if="${(owner or chosen) and order.status == 'IN_PROGRESS'}" th:action="@{/orders/{id}/status(id=${order.id})}" method="post">
+                        <input type="hidden" name="status" value="COMPLETED"><button type="submit">Завершить проект</button>
+                    </form>
+                </div>
+                <div class="panel" th:if="${viewerBid != null}">
+                    <h2>Твой отклик</h2>
+                    <p><span th:replace="~{market-parts :: status(${viewerBid.status})}"></span></p>
+                    <a class="button chat-link" th:href="@{/orders/{id}/bids/{bidId}/chat(id=${order.id},bidId=${viewerBid.id})}">Чат с клиентом ↗</a>
+                </div>
+                <div class="panel" th:if="${approved and me.role == 'FREELANCER' and viewerBid == null and order.status == 'OPEN'}">
+                    <h2>Откликнуться</h2><p>После отклика откроется личный чат с заказчиком.</p>
+                    <form th:action="@{/orders/{id}/bids(id=${order.id})}" method="post">
+                        <div class="field-row"><label>Цена, ₸ <input type="number" name="price" min="1" step="0.01" required></label><label>Срок <input type="date" name="deadline" required></label></div>
+                        <label>Сообщение заказчику <textarea name="message" maxlength="2000" required></textarea></label>
+                        <button type="submit">Отправить отклик</button>
+                    </form>
+                </div>
+                <div th:if="${approved and !owner and me.role != 'ADMIN'}">
+                    <details th:replace="~{market-parts :: report(@{/orders/{id}/complaints(id=${order.id})}, ${reportReasons})}"></details>
+                </div>
+                <div class="panel" th:if="${(owner or chosen) and order.status == 'COMPLETED'}">
+                    <h2>Оставить отзыв</h2>
+                    <form th:action="@{/orders/{id}/reviews(id=${order.id})}" method="post">
+                        <label>Оценка <select name="rating"><option th:each="rating : ${#numbers.sequence(1,5)}" th:value="${rating}" th:text="${rating}"></option></select></label>
+                        <label>Отзыв <textarea name="comment" maxlength="2000" required></textarea></label>
+                        <button type="submit">Сохранить отзыв</button>
+                    </form>
+                </div>
+            </aside>
+        </div>
+    </section>
+</main>
+<footer class="site-footer"><div class="footer-inner"><a class="brand" href="/">Freelance<span>KZ</span></a><a th:if="${me != null}" href="/orders">Заказы</a><a th:if="${me != null}" href="/talent">Исполнители</a><span>Казахстан · ₸</span></div></footer>
+</body>
+</html>

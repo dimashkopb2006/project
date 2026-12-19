@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f3f7ff">
+    <title>Переписка — FreelanceKZ</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <script th:src="@{/js/chat.js}" defer></script>
+</head>
+<body>
+<header class="site-header">
+    <div class="site-nav">
+        <a class="brand" href="/">Freelance<span>KZ</span></a>
+        <nav aria-label="Навигация"><a href="/orders">Заказы</a><a class="current" href="/messages">Сообщения</a><a href="/dashboard">Кабинет</a></nav>
+    </div>
+</header>
+<main class="chat-page">
+    <a class="back-link" th:href="@{/orders/{id}(id=${orderId})}">← К заказу</a>
+    <p class="success" role="status" th:if="${success}" th:text="${success}"></p>
+    <div class="chat-frame" id="messages">
+        <div class="chat-heading">
+            <span class="initial" aria-hidden="true" th:text="${#strings.substring(conversation.contact, 0, 1)}"></span>
+            <div><h1 th:text="${conversation.contact}">Собеседник</h1><p th:text="${conversation.title}">Заказ</p></div>
+        </div>
+        <div class="chat-history">
+            <p class="chat-empty" data-empty-chat th:hidden="${!#lists.isEmpty(conversation.messages)}">Сообщений пока нет. Обсудите детали заказа здесь.</p>
+            <ol class="message-list" aria-label="Сообщения" aria-live="polite"
+                th:attr="data-message-feed=@{/orders/{orderId}/bids/{bidId}/chat/messages(orderId=${orderId},bidId=${bidId})}">
+                <li th:each="message : ${conversation.messages}" class="message"
+                    th:classappend="${message.mine ? 'message-mine' : ''}" th:attr="data-message-id=${message.id}">
+                    <div class="message-meta"><strong th:text="${message.mine ? 'Вы' : message.author}"></strong><span th:text="${message.time}"></span></div>
+                    <p th:text="${message.text}"></p>
+                </li>
+            </ol>
+        </div>
+        <form class="chat-compose" method="post" th:action="@{/orders/{orderId}/bids/{bidId}/chat(orderId=${orderId},bidId=${bidId})}">
+            <label for="message">Сообщение</label>
+            <p class="error" role="alert" th:if="${error}" th:text="${error}"></p>
+            <div><textarea id="message" name="message" maxlength="2000" rows="2" required th:text="${draft}" placeholder="Напишите сообщение…"></textarea><button type="submit">Отправить <span aria-hidden="true">↑</span></button></div>
+            <p class="chat-status" role="status" data-chat-status></p>
+        </form>
+    </div>
+    <details th:replace="~{market-parts :: report(@{/orders/{id}/bids/{bidId}/chat/complaints(id=${orderId},bidId=${bidId})}, ${reportReasons})}"></details>
+</main>
+</body>
+</html>

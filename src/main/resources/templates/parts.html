@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<body>
+<a th:fragment="jobRow(job)" class="job-row" th:href="@{/orders/{id}(id=${job.id})}">
+    <div class="job-copy">
+        <span class="category" th:text="${job.category.name}"></span>
+        <h3 th:text="${job.title}"></h3>
+        <p th:text="${job.description}"></p>
+    </div>
+    <div class="job-budget"><small>Бюджет</small><strong th:text="|${job.budget} ₸|"></strong></div>
+    <div class="job-deadline"><small>Срок</small><strong th:text="${#temporals.format(job.deadline, 'dd.MM.yyyy')}"></strong></div>
+    <span class="job-link" aria-hidden="true">↗</span>
+</a>
+<span th:fragment="status(value)" class="status" th:attr="data-status=${value}" th:switch="${value}">
+    <span th:case="'OPEN'">Открыт</span>
+    <span th:case="'IN_PROGRESS'">В работе</span>
+    <span th:case="'COMPLETED'">Завершён</span>
+    <span th:case="'CANCELLED'">Отменён</span>
+    <span th:case="'PENDING'">На рассмотрении</span>
+    <span th:case="'ACCEPTED'">Принят</span>
+    <span th:case="'REJECTED'">Отклонён</span>
+    <span th:case="*" th:text="${value}"></span>
+</span>
+</body>
+</html>

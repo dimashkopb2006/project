@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Доступ ограничен — FreelanceKZ</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<header class="site-header"><div class="site-nav"><span class="brand">Freelance<span>KZ</span></span></div></header>
+<main>
+    <section class="narrow panel auth-panel suspension-panel">
+        <p class="eyebrow">Решение модератора</p>
+        <h1>Доступ временно ограничен</h1>
+        <p th:text="|До ${until} по времени Алматы. Доступ восстановится автоматически.|"></p>
+        <div class="suspension-reason"><h2>Причина</h2><p class="project-description" th:text="${reason}"></p></div>
+        <form th:action="@{/logout}" method="post"><button class="button-outline" type="submit">Выйти из аккаунта</button></form>
+    </section>
+</main>
+</body>
+</html>
